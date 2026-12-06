@@ -26,6 +26,23 @@ describe('chores', () => {
     expect(m.liveChores(s)).toHaveLength(3)
     expect(names(s, D1, 'Ben')).toEqual(['Laundry', 'Dishes'])
   })
+  it('adds one-off chores unless saved, and reuses either', () => {
+    let s = seed()
+    expect(m.savedChores(s)).toEqual([])
+    s = m.ensureChore(s, 'Vacuum', true)[0]
+    s = m.addChoreByName(s, D1, person(s, 'Ben'), 'vacuum')
+    s = m.addChoreByName(s, D1, person(s, 'Ben'), 'trash')
+    expect(m.savedChores(s).map((c) => c.name)).toEqual(['Vacuum'])
+    expect(m.liveChores(s)).toHaveLength(4)
+    expect(names(s, D1, 'Ben')).toEqual(['Laundry', 'Vacuum', 'Trash'])
+  })
+  it('suggests recently repeated one-offs for saving', () => {
+    let s = m.startDay(seed(), D2)
+    at(D2); s = m.removeEntry(s, D2, find(s, D2, 'Laundry').id)
+    s = m.setSaved(s, find(s, D2, 'Dishes').choreId, true)
+    expect(m.saveCandidates(s, D2).map((c) => [c.chore.name, c.days])).toEqual([['Trash', 2], ['Laundry', 1]])
+    expect(m.saveCandidates(s, m.addDays(D2, 40))).toEqual([])
+  })
   it('moves between people at a position and reorders', () => {
     let s = seed()
     s = m.moveEntry(s, D1, find(s, D1, 'Trash').id, person(s, 'Ben'), 0)
@@ -106,6 +123,8 @@ describe('sync', () => {
     expect(m.liveChores(ab)).toHaveLength(3)
     expect(m.dayEntries(ab, D1)).toHaveLength(3)
     expect(m.mergeStates(b, a, D1)).toEqual(ab)
+    const saved = m.mergeStates(a, m.setSaved(b, find(b, D1, 'Trash').choreId, true), D1)
+    expect(m.savedChores(saved).map((c) => c.name)).toEqual(['Trash'])
     const again = m.mergeStates(ab, b, D1)
     expect(m.dayEntries(again, D1)).toHaveLength(3)
   })
@@ -114,6 +133,11 @@ describe('sync', () => {
 describe('import validation', () => {
   it('round-trips', () => expect(copy(seed())).toEqual(seed2))
   const seed2 = expect.objectContaining({ app: 'chore-tracker', version: 1 })
+  it('treats chores from older exports as saved', () => {
+    const old = seed()
+    for (const c of Object.values(old.chores)) delete (c as Partial<m.Chore>).saved
+    expect(m.savedChores(m.parseState(JSON.stringify(old)))).toHaveLength(3)
+  })
   it('rejects bad files', () => {
     const ok = seed()
     const first = Object.keys(ok.days[D1])[0]
