@@ -10,7 +10,7 @@ import { CSS } from '@dnd-kit/utilities'
 import * as m from './model'
 import { Icon } from './Icon'
 
-type Update = (fn: (s: m.State) => m.State) => void
+type Update = (fn: (s: m.State) => m.State, label?: string) => void
 interface Props { state: m.State; date: string; today: string; update: Update; showSaved: boolean }
 
 // What's under the pointer wins, cards before columns.
@@ -77,9 +77,14 @@ export function Board({ state, date, today, update, showSaved }: Props) {
     const id = String(e.active.id)
     const t = target(e)
     if (t && e.over) {
-      update((s) => id.startsWith('saved:')
-        ? m.addEntry(s, date, t.personId, id.slice(6), t.index)
-        : m.moveEntry(s, date, id, t.personId, t.index))
+      const to = state.people[t.personId].name
+      if (id.startsWith('saved:')) {
+        update((s) => m.addEntry(s, date, t.personId, id.slice(6), t.index), `Added ${label(id)} to ${to}`)
+      } else {
+        // Only moves to someone else are worth undoing; reordering is easy to redo by hand.
+        const moved = state.days[date]?.[id]?.personId !== t.personId
+        update((s) => m.moveEntry(s, date, id, t.personId, t.index), moved ? `Moved ${label(id)} to ${to}` : undefined)
+      }
     }
     reset()
   }
@@ -89,8 +94,10 @@ export function Board({ state, date, today, update, showSaved }: Props) {
     const i = list.findIndex((e) => e.id === entry.id)
     const vertical = { ArrowUp: -1, ArrowDown: 1 }[key]
     const across = { ArrowLeft: -1, ArrowRight: 1 }[key]
-    const move = (to: string, index: number) =>
-      flushSync(() => update((s) => m.moveEntry(s, date, entry.id, to, index)))
+    const move = (to: string, index: number) => flushSync(() => update(
+      (s) => m.moveEntry(s, date, entry.id, to, index),
+      to === entry.personId ? undefined : `Moved ${nameOf(entry.choreId)} to ${state.people[to].name}`,
+    ))
     if (vertical && list[i + vertical]) move(entry.personId, i + vertical)
     const person = across && people[people.findIndex((p) => p.id === entry.personId) + across]
     if (person) move(person.id, i)
@@ -140,8 +147,7 @@ function Column({ person, state, date, today, update, entries, nameOf, nudge }: 
   const { setNodeRef, isOver } = useDroppable({ id: `col:${person.id}` })
   const done = entries.filter((e) => e.done).length
   const remove = () => {
-    if (confirm(`Remove ${person.name} from the family? Their chores for today are removed. Earlier days stay in the history.`))
-      update((s) => m.removePerson(s, person.id, today))
+    update((s) => m.removePerson(s, person.id, today), `Removed ${person.name}`)
   }
   return (
     <section ref={setNodeRef} className={isOver ? 'column over' : 'column'} style={tint(person.color)} aria-label={person.name}>
@@ -195,7 +201,7 @@ function Card({ entry, name, saved, date, update, nudge }: {
           onClick={() => update((s) => m.setSaved(s, entry.choreId, true))}
         ><Icon name="bookmark" /></button>
       )}
-      <button className="quiet" onClick={() => update((s) => m.removeEntry(s, date, entry.id))} aria-label={`Remove ${name}`}>
+      <button className="quiet" onClick={() => update((s) => m.removeEntry(s, date, entry.id), `Removed ${name}`)} aria-label={`Remove ${name}`}>
         <Icon name="x" />
       </button>
     </li>
@@ -318,7 +324,7 @@ function SavedChores({ state, today, update }: { state: m.State; today: string; 
 
 function SavedRow({ chore, update }: { chore: m.Chore; update: Update }) {
   const { setNodeRef, listeners, isDragging } = useDraggable({ id: `saved:${chore.id}` })
-  const remove = () => update((s) => m.setSaved(s, chore.id, false))
+  const remove = () => update((s) => m.setSaved(s, chore.id, false), `Removed ${chore.name} from saved chores`)
   return (
     <li ref={setNodeRef} {...listeners} className={isDragging ? 'card ghost' : 'card'}>
       <span className="grip"><Icon name="grip" /></span>

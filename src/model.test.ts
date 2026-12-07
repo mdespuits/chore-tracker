@@ -130,6 +130,42 @@ describe('sync', () => {
   })
 })
 
+describe('undo', () => {
+  it('restores a removed person and their chores for today', () => {
+    const before = m.startDay(seed(), D2)
+    at(D2)
+    const after = m.removePerson(before, person(before, 'Ben'), D2)
+    const undone = m.revert(after, before, after)
+    expect(m.livePeople(undone).map((p) => p.name)).toEqual(['Ana', 'Ben'])
+    expect(names(undone, D2, 'Ben')).toEqual(['Laundry'])
+  })
+  it('keeps changes made after the undone one', () => {
+    const before = seed()
+    const after = m.moveEntry(before, D1, find(before, D1, 'Trash').id, person(before, 'Ben'))
+    const later = m.toggleEntry(after, D1, find(after, D1, 'Dishes').id)
+    const undone = m.revert(later, before, after)
+    expect(names(undone, D1, 'Ana')).toEqual(['Dishes', 'Trash'])
+    expect(find(undone, D1, 'Dishes').done).toBe(true)
+  })
+  it('removes what the change added', () => {
+    const before = seed()
+    const after = m.addChoreByName(before, D1, person(before, 'Ben'), 'Vacuum')
+    const undone = m.revert(after, before, after)
+    expect(names(undone, D1, 'Ben')).toEqual(['Laundry'])
+    expect(m.liveChores(undone).map((c) => c.name)).not.toContain('Vacuum')
+  })
+  it('wins over a device that already synced the change', () => {
+    const before = seed()
+    at(D1, 10)
+    const after = m.removeEntry(before, D1, find(before, D1, 'Trash').id)
+    const other = copy(after)
+    at(D1, 11)
+    const undone = m.revert(after, before, after)
+    for (const s of [m.mergeStates(undone, other, D1), m.mergeStates(other, undone, D1)])
+      expect(names(s, D1, 'Ana')).toEqual(['Dishes', 'Trash'])
+  })
+})
+
 describe('import validation', () => {
   it('round-trips', () => expect(copy(seed())).toEqual(seed2))
   const seed2 = expect.objectContaining({ app: 'chore-tracker', version: 1 })

@@ -1,13 +1,13 @@
-import { useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import * as m from './model'
-import { useStore } from './store'
+import { useStore, type Undoable } from './store'
 import { Board } from './Board'
 import { Icon } from './Icon'
 
 const fmt = (d: string, o: Intl.DateTimeFormatOptions) => m.parseDate(d).toLocaleDateString(undefined, o)
 
 export function App() {
-  const { state, update, today, error, dismissError } = useStore()
+  const { state, update, today, error, dismissError, undoable, undo, dismissUndo } = useStore()
   // null follows today, including across midnight.
   const [picked, setPicked] = useState<string | null>(null)
   const [view, setView] = useState<'board' | 'history'>('board')
@@ -42,9 +42,9 @@ export function App() {
   async function importFile(file: File) {
     try {
       const incoming = m.parseState(await file.text())
-      update((s) => m.mergeStates(s, incoming, today))
       const n = m.recordedDates(incoming).length
-      setNote(`Imported ${n} ${n === 1 ? 'day' : 'days'} and merged with what was here.`)
+      update((s) => m.mergeStates(s, incoming, today), `Imported ${n} ${n === 1 ? 'day' : 'days'}`)
+      setNote(null)
     } catch (e) {
       setNote((e as Error).message)
     }
@@ -77,11 +77,45 @@ export function App() {
       </header>
       {error && <Banner text={error} onClose={dismissError} />}
       {note && <Banner text={note} onClose={() => setNote(null)} />}
+      {undoable && <UndoToast key={undoable.id} undoable={undoable} undo={undo} dismiss={dismissUndo} />}
       <main>
         {view === 'board'
           ? <Board key={date} state={state} date={date} today={today} update={update} showSaved={showSaved} />
           : <History state={state} today={today} open={(d) => { go(d); setView('board') }} />}
       </main>
+    </div>
+  )
+}
+
+const UNDO_MS = 8000
+
+function UndoToast({ undoable, undo, dismiss }: { undoable: Undoable; undo: () => void; dismiss: () => void }) {
+  const [paused, setPaused] = useState(false)
+  useEffect(() => {
+    if (paused) return
+    const t = setTimeout(dismiss, UNDO_MS)
+    return () => clearTimeout(t)
+  }, [paused, dismiss])
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLInputElement && e.target.type !== 'checkbox'
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !typing) {
+        e.preventDefault()
+        undo()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [undo])
+  return (
+    <div
+      className="toast" role="status"
+      onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}
+    >
+      <span>{undoable.label}</span>
+      <button onClick={undo}>Undo</button>
+      <button className="quiet" onClick={dismiss} aria-label="Dismiss"><Icon name="x" /></button>
     </div>
   )
 }

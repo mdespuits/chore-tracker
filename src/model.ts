@@ -222,6 +222,34 @@ export function startDay(s: State, date: string): State {
   return Object.keys(clone).length ? { ...s, days: { ...s.days, [date]: clone } } : s
 }
 
+// ---------- undo ----------
+/**
+ * Undoes the change from `before` to `after` by re-applying the old records as
+ * fresh edits on top of `now`. Anything changed since is left alone, and the
+ * undo wins when synced, even on a device that already imported the change.
+ */
+export function revert(now: State, before: State, after: State): State {
+  const back = <T extends Rec>(cur: Table<T>, b: Table<T> = {}, a: Table<T> = {}): Table<T> => {
+    const out = { ...cur }
+    // Edits replace only the records they touch, so unchanged ones are identical.
+    for (const id of new Set([...Object.keys(b), ...Object.keys(a)])) {
+      if (b[id] === a[id]) continue
+      const old = b[id] ?? { ...a[id], deleted: true }
+      out[id] = { ...old, updatedAt: stamp(cur[id] ?? a[id]) }
+    }
+    return out
+  }
+  const days = { ...now.days }
+  for (const d of new Set([...Object.keys(before.days), ...Object.keys(after.days)]))
+    if (before.days[d] !== after.days[d]) days[d] = back(now.days[d] ?? {}, before.days[d], after.days[d])
+  return {
+    ...now,
+    people: back(now.people, before.people, after.people),
+    chores: back(now.chores, before.chores, after.chores),
+    days,
+  }
+}
+
 // ---------- merge ----------
 function newer<T extends Rec>(a: T, b: T): T {
   if (a.updatedAt !== b.updatedAt) return a.updatedAt > b.updatedAt ? a : b
