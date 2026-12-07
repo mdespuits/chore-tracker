@@ -78,7 +78,7 @@ export function useStore() {
   useEffect(() => commit(startDay(latest.current, today)), [today, commit])
 
   return {
-    state, update, today, error, dismissError: () => setError(null),
+    state, latest, update, today, error, dismissError: () => setError(null),
     undoable, undo, dismissUndo: () => setUndoable(null),
   }
 }

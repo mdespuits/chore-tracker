@@ -169,7 +169,7 @@ function Welcome({ state, update }: { state: m.State; update: Update }) {
       <span className="mb-5 grid size-12 place-items-center rounded-2xl bg-primary/15 text-primary"><Users className="size-6" /></span>
       <h2 className="text-2xl font-bold tracking-tight">Who’s in the family?</h2>
       <p className="mt-1.5 mb-5 text-muted-foreground">
-        Add each person, then give them chores. Already set up on another device? Use <strong className="font-semibold text-foreground">Sync → Import</strong> instead.
+        Add each person, then give them chores. Already set up on another device? Tap <strong className="font-semibold text-foreground">Sync</strong> to join your family instead.
       </p>
       <AddPersonForm state={state} update={update} autoFocus />
     </div>
