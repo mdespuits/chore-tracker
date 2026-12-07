@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import * as m from './model'
 import { useStore, type Undoable } from './store'
+import { AddPerson } from './AddPerson'
 import { Board } from './Board'
 import { Icon } from './Icon'
 
@@ -12,6 +13,7 @@ export function App() {
   const [picked, setPicked] = useState<string | null>(null)
   const [view, setView] = useState<'board' | 'history'>('board')
   const [showSaved, setShowSaved] = useState(false)
+  const [adding, setAdding] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const date = picked && picked < today ? picked : today
@@ -65,6 +67,7 @@ export function App() {
           </div>
         ) : <div className="day"><h1><span>History</span></h1></div>}
         <nav>
+          {view === 'board' && <AddPerson state={state} update={update} open={adding} setOpen={setAdding} />}
           {view === 'board' && <button aria-pressed={showSaved} onClick={() => setShowSaved(!showSaved)}>Saved chores</button>}
           <button onClick={() => setView(view === 'board' ? 'history' : 'board')}>{view === 'board' ? 'History' : 'Back to board'}</button>
           <button onClick={() => fileInput.current?.click()}>Import</button>

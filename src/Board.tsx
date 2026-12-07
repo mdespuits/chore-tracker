@@ -127,7 +127,12 @@ export function Board({ state, date, today, update, showSaved }: Props) {
               entries={entries.filter((e) => e.personId === p.id)} nameOf={nameOf} nudge={nudge}
             />
           ))}
-          <AddPerson update={update} first={people.length === 0} taken={people.filter((p) => !p.deleted).map((p) => p.name)} />
+          {people.length === 0 && (
+            <div className="welcome">
+              <h2>Who’s in the family?</h2>
+              <p>Use <strong>Add person</strong> above for each person, then give them chores. Already set up on another device? Import its export instead.</p>
+            </div>
+          )}
         </div>
         {showSaved && <SavedChores state={state} today={today} update={update} />}
       </div>
@@ -248,24 +253,6 @@ function AddChore({ state, person, onAdd }: { state: m.State; person: m.Person; 
           ))}
         </ul>
       )}
-    </form>
-  )
-}
-
-function AddPerson({ update, first, taken }: { update: Update; first: boolean; taken: string[] }) {
-  const [name, setName] = useState('')
-  const dup = taken.some((t) => t.toLocaleLowerCase() === name.trim().toLocaleLowerCase())
-  return (
-    <form
-      className={first ? 'add-person first' : 'add-person'}
-      onSubmit={(e) => { e.preventDefault(); if (!dup) { update((s) => m.addPerson(s, name)); setName('') } }}
-    >
-      {first && <><h2>Who’s in the family?</h2><p>Add each person, then give them chores. Already set up on another device? Import its export instead.</p></>}
-      <div className="row">
-        <input value={name} maxLength={80} placeholder="Name" aria-label="New person’s name" onChange={(e) => setName(e.target.value)} />
-        <button className="solid" disabled={!name.trim() || dup}>Add person</button>
-      </div>
-      {dup && <p role="status">{name.trim()} is already on the board.</p>}
     </form>
   )
 }
