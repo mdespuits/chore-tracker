@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowDownUp, Bookmark, CalendarDays, ChevronLeft, ChevronRight, Download, LayoutGrid, ListChecks,
-  Moon, Sun, Upload, X,
+  Moon, Share, Smartphone, Sun, Upload, X,
 } from 'lucide-react'
 import * as m from './model'
 import { useStore, type Undoable } from './store'
@@ -10,7 +10,7 @@ import { AddPerson } from './AddPerson'
 import { Board } from './Board'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
-import { Alert, AlertAction, AlertDescription } from '@/components/ui/alert'
+import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Progress } from '@/components/ui/progress'
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -33,6 +33,7 @@ export function App() {
   const date = picked && picked < today ? picked : today
   const go = (d: string) => setPicked(d >= today ? null : d)
   const board = view === 'board'
+  const [showInstallTip, hideInstallTip] = useInstallTip()
 
   const makeFile = () =>
     new File([JSON.stringify(state)], `chores-${today}.json`, { type: 'application/json' })
@@ -82,7 +83,7 @@ export function App() {
   return (
     <TooltipProvider delayDuration={300}>
       {/* Icon rail, tablet and up. It stays dark in both themes. */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-20 flex-col items-center gap-2 bg-sidebar py-5 md:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-20 flex-col items-center gap-2 bg-sidebar pt-[calc(1.25rem+env(safe-area-inset-top))] pb-5 md:flex">
         <Logo className="mb-8" />
         <nav aria-label="Views" className="flex flex-col gap-2">
           {nav.map((n) => <RailButton key={n.label} {...n} pressed={undefined} />)}
@@ -91,7 +92,7 @@ export function App() {
         <RailButton {...themeToggle} className="mt-auto" />
       </aside>
 
-      <div className="pb-24 md:pb-0 md:pl-20">
+      <div className="pt-[env(safe-area-inset-top)] pb-24 md:pb-0 md:pl-20">
         <div className="mx-auto max-w-[1600px] px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
           <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
             <div className="flex min-w-0 items-center gap-3">
@@ -135,6 +136,7 @@ export function App() {
           <div className="mt-5 flex flex-col gap-3 empty:hidden">
             {error && <Notice text={error} onClose={dismissError} destructive />}
             {note && <Notice text={note} onClose={() => setNote(null)} />}
+            {showInstallTip && <InstallTip exportFile={exportFile} onClose={hideInstallTip} />}
           </div>
 
           <main className="mt-6">
@@ -243,6 +245,45 @@ function WeekStrip({ state, date, today, go }: { state: m.State; date: string; t
         onClick={() => go([m.addDays(date, 7), today].sort()[0])}
       ><ChevronRight /></Button>
     </div>
+  )
+}
+
+const TIP_KEY = 'install-tip-dismissed'
+
+/**
+ * Safari on iPhone and iPad clears a site's storage after about a week without a
+ * visit, but not for apps added to the Home Screen. Only iOS Safari has
+ * `navigator.standalone`, and it's false until the app is opened from the Home Screen.
+ */
+function useInstallTip(): [boolean, () => void] {
+  const [show, setShow] = useState(() => {
+    if ((navigator as { standalone?: boolean }).standalone !== false) return false
+    try { return !localStorage.getItem(TIP_KEY) } catch { return true }
+  })
+  const hide = () => {
+    setShow(false)
+    try { localStorage.setItem(TIP_KEY, '1') } catch { /* it just shows again next time */ }
+  }
+  return [show, hide]
+}
+
+function InstallTip({ exportFile, onClose }: { exportFile: () => void; onClose: () => void }) {
+  return (
+    <Alert role="status" className="rounded-xl px-4 py-3">
+      <Smartphone />
+      <AlertTitle>Add this to your Home Screen</AlertTitle>
+      <AlertDescription className="text-pretty">
+        <p className="mb-2!">Safari deletes a site’s saved data after about a week without a visit. The Home Screen app keeps it, and works offline.</p>
+        <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-foreground">
+          <li><Button variant="link" className="h-auto p-0 align-baseline" onClick={exportFile}>Export your chores</Button> (skip this if the board is empty).</li>
+          <li>Tap <Share className="inline size-4 align-[-3px]" aria-label="Share" />, then <strong className="font-medium">Add to Home Screen</strong>.</li>
+          <li>Open the new app and tap <strong className="font-medium">Sync</strong>, then <strong className="font-medium">Import a file</strong>, to bring your chores over. It starts out empty.</li>
+        </ol>
+      </AlertDescription>
+      <AlertAction>
+        <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="Don’t show this again"><X /></Button>
+      </AlertAction>
+    </Alert>
   )
 }
 
