@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
-  ArrowDownUp, Bookmark, CalendarDays, ChevronLeft, ChevronRight, Download, LayoutGrid, ListChecks,
-  Moon, Share, Smartphone, Sun, Upload, X,
+  ArrowDownUp, Bookmark, CalendarDays, ChevronLeft, ChevronRight, LayoutGrid, ListChecks,
+  Moon, Share, Smartphone, Sun, X,
 } from 'lucide-react'
 import * as m from './model'
 import { useStore, type Undoable } from './store'
@@ -12,16 +12,19 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Progress } from '@/components/ui/progress'
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { PersonAvatar, tally, tint } from '@/components/person'
+import { StatusDot, SyncPanel, statusText } from './SyncPanel'
+import { normalizeCode } from './sync'
+import { useSync } from './useSync'
 
 const fmt = (d: string, o: Intl.DateTimeFormatOptions) => m.parseDate(d).toLocaleDateString(undefined, o)
 
 export function App() {
-  const { state, update, today, error, dismissError, undoable, undo, dismissUndo } = useStore()
+  const { state, latest, update, today, error, dismissError, undoable, undo, dismissUndo } = useStore()
+  const sync = useSync({ state, latest, today, update })
+  const [syncOpen, setSyncOpen] = useState(false)
+  const [invite, setInvite] = useState<string | null>(null)
   const { theme, toggle: toggleTheme } = useTheme()
   // null follows today, including across midnight.
   const [picked, setPicked] = useState<string | null>(null)
@@ -34,6 +37,19 @@ export function App() {
   const go = (d: string) => setPicked(d >= today ? null : d)
   const board = view === 'board'
   const [showInstallTip, hideInstallTip] = useInstallTip()
+
+  // A scanned QR code opens the app at #join=CODE. The hash never reaches the server.
+  useEffect(() => {
+    const read = () => {
+      const code = normalizeCode(new URLSearchParams(location.hash.slice(1)).get('join') ?? '')
+      if (!code) return
+      history.replaceState(null, '', location.pathname + location.search)
+      if (code !== sync.code) setInvite(code)
+    }
+    read()
+    window.addEventListener('hashchange', read)
+    return () => window.removeEventListener('hashchange', read)
+  }, [sync.code])
 
   const makeFile = () =>
     new File([JSON.stringify(state)], `chores-${today}.json`, { type: 'application/json' })
@@ -54,13 +70,15 @@ export function App() {
     a.click()
     a.remove()
     setTimeout(() => URL.revokeObjectURL(url), 10_000)
-    setNote(`Exported ${file.name}. Import it on your other device to sync.`)
+    setSyncOpen(false)
+    setNote(`Exported ${file.name}.`)
   }
 
   async function importFile(file: File) {
     try {
       const incoming = m.parseState(await file.text())
       const n = m.recordedDates(incoming).length
+      setSyncOpen(false)
       update((s) => m.mergeStates(s, incoming, today), `Imported ${n} ${n === 1 ? 'day' : 'days'}`)
       setNote(null)
     } catch (e) {
@@ -111,19 +129,9 @@ export function App() {
             <div className="flex flex-wrap items-center gap-2">
               {board && date !== today && <Button variant="secondary" size="lg" onClick={() => go(today)}>Back to today</Button>}
               {board && <AddPerson state={state} update={update} open={adding} setOpen={setAdding} />}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="lg"><ArrowDownUp />Sync</Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-60">
-                  <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
-                    Export here, then import on your other device.
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={exportFile}><Download />Export history</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => fileInput.current?.click()}><Upload />Import a file…</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <Button variant="outline" size="lg" onClick={() => setSyncOpen(true)} aria-label={`Sync and backup: ${statusText(sync.status)}`}>
+                <ArrowDownUp />Sync<StatusDot status={sync.status} className="ml-0.5" />
+              </Button>
               <input
                 ref={fileInput} type="file" accept=".json,application/json" hidden aria-label="Import file"
                 onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) importFile(f) }}
@@ -136,6 +144,23 @@ export function App() {
           <div className="mt-5 flex flex-col gap-3 empty:hidden">
             {error && <Notice text={error} onClose={dismissError} destructive />}
             {note && <Notice text={note} onClose={() => setNote(null)} />}
+            {invite && (
+              <Alert role="alertdialog" aria-label="Join family sync" className="rounded-xl px-4 py-3">
+                <ArrowDownUp />
+                <AlertTitle>{sync.code ? 'Switch to a different family?' : 'Join your family’s sync?'}</AlertTitle>
+                <AlertDescription className="text-pretty">
+                  <p className="mb-3!">
+                    {sync.code
+                      ? 'This link is for a different family code. Chores on this device will be combined with that family’s.'
+                      : 'This device will stay up to date with the rest of the family. Chores already here are combined with the family’s, never erased.'}
+                  </p>
+                  <div className="flex gap-2">
+                    <Button onClick={() => { sync.setCode(invite); setInvite(null); setSyncOpen(true) }}>Join</Button>
+                    <Button variant="ghost" onClick={() => setInvite(null)}>Not now</Button>
+                  </div>
+                </AlertDescription>
+              </Alert>
+            )}
             {showInstallTip && <InstallTip exportFile={exportFile} onClose={hideInstallTip} />}
           </div>
 
@@ -166,6 +191,11 @@ export function App() {
           </button>
         ))}
       </nav>
+
+      <SyncPanel
+        open={syncOpen} setOpen={setSyncOpen} code={sync.code} status={sync.status}
+        setCode={sync.setCode} syncNow={sync.syncNow} exportFile={exportFile} importFile={() => fileInput.current?.click()}
+      />
 
       {undoable && <UndoToast key={undoable.id} undoable={undoable} undo={undo} dismiss={dismissUndo} />}
     </TooltipProvider>
@@ -275,9 +305,9 @@ function InstallTip({ exportFile, onClose }: { exportFile: () => void; onClose: 
       <AlertDescription className="text-pretty">
         <p className="mb-2!">Safari deletes a site’s saved data after about a week without a visit. The Home Screen app keeps it, and works offline.</p>
         <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-foreground">
-          <li><Button variant="link" className="h-auto p-0 align-baseline" onClick={exportFile}>Export your chores</Button> (skip this if the board is empty).</li>
+          <li><Button variant="link" className="h-auto p-0 align-baseline" onClick={exportFile}>Export your chores</Button> (skip this if the board is empty or you use Sync).</li>
           <li>Tap <Share className="inline size-4 align-[-3px]" aria-label="Share" />, then <strong className="font-medium">Add to Home Screen</strong>.</li>
-          <li>Open the new app and tap <strong className="font-medium">Sync</strong>, then <strong className="font-medium">Import a file</strong>, to bring your chores over. It starts out empty.</li>
+          <li>Open the new app and tap <strong className="font-medium">Sync</strong>, then join with your family code or <strong className="font-medium">Import a file</strong>, to bring your chores over. It starts out empty.</li>
         </ol>
       </AlertDescription>
       <AlertAction>
