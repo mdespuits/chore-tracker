@@ -17,6 +17,7 @@ Import the repository in Vercel (it detects Vite; no settings needed), or run `n
 
 - **Saved chores:** chores you add are one-offs unless you save them (the bookmark on a card, or the Saved chores panel, which also lists recent one-offs worth saving). Only saved chores are suggested when adding.
 - **Storage:** everything lives in this browser's `localStorage`, per site address. Use one stable URL, since each Vercel preview URL has its own separate data.
+- **Install it:** on iPhone and iPad, Safari deletes a site's data after about a week without a visit, but apps added to the Home Screen keep theirs. The app shows Safari users how to add it. The Home Screen app has its own storage and starts empty, so export from Safari and import in the app. Once installed, it works offline (`sw.js` is generated at build time by the `offline` plugin in `vite.config.ts`).
 - **New days:** the first time the board is open on a new day, it copies the most recent recorded day with everything unchecked.
 - **Sync:** Export on one device, Import on the other. Import merges: for each item, the latest change wins, and deletions carry over. For a two-way sync, import on B, then export from B and import that on A.
 - Export files contain names and chores in plain text.
