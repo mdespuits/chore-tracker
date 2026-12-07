@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
-import { dateKey, emptyState, parseState, startDay, type State } from './model'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { dateKey, emptyState, parseState, revert, startDay, type State } from './model'
 
 const KEY = 'chore-tracker'
+
+export interface Undoable { label: string; before: State; after: State; id: number }
 
 function load(): { state: State; error: string | null } {
   let text: string | null = null
@@ -25,8 +27,25 @@ export function useStore() {
   const [init] = useState(load)
   const [state, setState] = useState(() => startDay(init.state, today))
   const [error, setError] = useState(init.error)
+  const [undoable, setUndoable] = useState<Undoable | null>(null)
+  // Changes are computed here, not in a setState updater, so a labelled change
+  // can be captured exactly once for undo.
+  const latest = useRef(state)
+  const commit = useCallback((next: State) => { latest.current = next; setState(next) }, [])
 
-  const update = useCallback((fn: (s: State) => State) => setState(fn), [])
+  /** Applies a change. A label makes it undoable from the toast. */
+  const update = useCallback((fn: (s: State) => State, label?: string) => {
+    const before = latest.current
+    const after = fn(before)
+    if (after === before) return
+    commit(after)
+    if (label) setUndoable({ label, before, after, id: Date.now() })
+  }, [commit])
+  const undo = useCallback(() => {
+    if (!undoable) return
+    commit(revert(latest.current, undoable.before, undoable.after))
+    setUndoable(null)
+  }, [undoable, commit])
 
   useEffect(() => {
     try {
@@ -43,7 +62,7 @@ export function useStore() {
     const tick = () => setToday(dateKey())
     const onStorage = (e: StorageEvent) => {
       if (e.key !== KEY || !e.newValue) return
-      try { setState(parseState(e.newValue)) } catch { /* ignore a bad write */ }
+      try { commit(parseState(e.newValue)) } catch { /* ignore a bad write */ }
     }
     const timer = setInterval(tick, 20_000)
     document.addEventListener('visibilitychange', tick)
@@ -53,10 +72,13 @@ export function useStore() {
       document.removeEventListener('visibilitychange', tick)
       window.removeEventListener('storage', onStorage)
     }
-  }, [])
+  }, [commit])
 
   // A board left open overnight rolls over to the new day by itself.
-  useEffect(() => setState((s) => startDay(s, today)), [today])
+  useEffect(() => commit(startDay(latest.current, today)), [today, commit])
 
-  return { state, update, today, error, dismissError: () => setError(null) }
+  return {
+    state, update, today, error, dismissError: () => setError(null),
+    undoable, undo, dismissUndo: () => setUndoable(null),
+  }
 }
