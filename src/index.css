@@ -1,0 +1,129 @@
+@import "tailwindcss";
+@import "./shadcn.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Theme tokens. shadcn components read these names. Dark is the default
+ * (index.html adds the .dark class before first paint unless "light" was chosen).
+ */
+:root {
+  --radius: 0.75rem;
+  --background: oklch(0.966 0.011 278);
+  --foreground: oklch(0.21 0.025 278);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --popover: oklch(1 0 0);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.53 0.215 276);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.93 0.018 278);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.935 0.015 278);
+  --muted-foreground: oklch(0.5 0.025 278);
+  --accent: oklch(0.925 0.03 278);
+  --accent-foreground: var(--foreground);
+  --destructive: oklch(0.56 0.21 25);
+  --border: oklch(0.89 0.016 278);
+  --input: oklch(0.86 0.018 278);
+  --ring: oklch(0.53 0.215 276);
+  /* The column surface: one step off the page. */
+  --lane: oklch(0.938 0.016 278);
+  --sidebar: oklch(0.19 0.02 278);
+  --sidebar-foreground: oklch(0.72 0.02 278);
+  --success: oklch(0.6 0.15 155);
+
+  /* One colour per person, chosen to read as text on --card in this theme. */
+  --p0: oklch(0.6 0.19 32);
+  --p1: oklch(0.55 0.17 252);
+  --p2: oklch(0.62 0.14 72);
+  --p3: oklch(0.55 0.2 305);
+  --p4: oklch(0.57 0.14 155);
+  --p5: oklch(0.58 0.2 355);
+  --p6: oklch(0.57 0.11 205);
+  --p7: oklch(0.52 0.03 278);
+}
+
+.dark {
+  --background: oklch(0.165 0.01 278);
+  --foreground: oklch(0.96 0.006 278);
+  --card: oklch(0.235 0.013 278);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.25 0.014 278);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.64 0.19 276);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.27 0.014 278);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.255 0.013 278);
+  --muted-foreground: oklch(0.7 0.018 278);
+  --accent: oklch(0.29 0.02 278);
+  --accent-foreground: var(--foreground);
+  --destructive: oklch(0.68 0.19 22);
+  --border: oklch(1 0 0 / 8%);
+  --input: oklch(1 0 0 / 13%);
+  --ring: oklch(0.64 0.19 276);
+  --lane: oklch(0.2 0.011 278);
+  --sidebar: oklch(0.13 0.009 278);
+  --sidebar-foreground: oklch(0.66 0.018 278);
+  --success: oklch(0.74 0.15 155);
+
+  --p0: oklch(0.74 0.15 35);
+  --p1: oklch(0.74 0.13 250);
+  --p2: oklch(0.8 0.13 80);
+  --p3: oklch(0.74 0.15 305);
+  --p4: oklch(0.76 0.14 155);
+  --p5: oklch(0.74 0.16 355);
+  --p6: oklch(0.76 0.11 205);
+  --p7: oklch(0.72 0.02 278);
+}
+
+@theme inline {
+  --font-sans: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-lane: var(--lane);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-success: var(--success);
+  /* The current person's colour, set per column as --tint. */
+  --color-tint: var(--tint);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: var(--font-sans);
+  }
+}

@@ -21,4 +21,9 @@ Import the repository in Vercel (it detects Vite; no settings needed), or run `n
 - **Sync:** Export on one device, Import on the other. Import merges: for each item, the latest change wins, and deletions carry over. For a two-way sync, import on B, then export from B and import that on A.
 - Export files contain names and chores in plain text.
 
-`src/model.ts` holds all data logic (pure functions); `src/store.ts` handles persistence; the rest is UI.
+## Code
+
+- `src/model.ts` holds all data logic (pure functions); `src/store.ts` handles persistence.
+- The UI is React with Tailwind CSS v4 and [shadcn/ui](https://ui.shadcn.com) components in `src/components/ui` (add more with `npx shadcn@latest add <name>`).
+- Theme colours are CSS variables in `src/index.css`. The app opens in dark mode; the sun/moon button switches it, and the choice is remembered per device.
+- `src/shadcn.css` holds the few variants and animation utilities the shadcn components need, in place of the `tw-animate-css` and `shadcn/tailwind.css` packages.

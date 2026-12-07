@@ -4,8 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content="A simple chore board for the family." />
-    <meta name="theme-color" content="#dfe9ea" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#16211f" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#121318" />
+    <script>
+      // Dark unless light was chosen; runs before paint so there's no flash.
+      try { if (localStorage.getItem('theme') !== 'light') document.documentElement.classList.add('dark') }
+      catch { document.documentElement.classList.add('dark') }
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Chore board</title>
   </head>
