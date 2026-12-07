@@ -15,6 +15,7 @@ Import the repository in Vercel (it detects Vite; no settings needed), or run `n
 
 ## How it works
 
+- **Saved chores:** chores you add are one-offs unless you save them (the bookmark on a card, or the Saved chores panel, which also lists recent one-offs worth saving). Only saved chores are suggested when adding.
 - **Storage:** everything lives in this browser's `localStorage`, per site address. Use one stable URL, since each Vercel preview URL has its own separate data.
 - **New days:** the first time the board is open on a new day, it copies the most recent recorded day with everything unchecked.
 - **Sync:** Export on one device, Import on the other. Import merges: for each item, the latest change wins, and deletions carry over. For a two-way sync, import on B, then export from B and import that on A.

@@ -129,7 +129,7 @@ export function Board({ state, date, today, update, showSaved }: Props) {
           ))}
           <AddPerson update={update} first={people.length === 0} taken={people.filter((p) => !p.deleted).map((p) => p.name)} />
         </div>
-        {showSaved && <SavedChores state={state} update={update} />}
+        {showSaved && <SavedChores state={state} today={today} update={update} />}
       </div>
       <DragOverlay dropAnimation={null}>
         {activeId && <div className="card lifted"><span className="chore-name">{label(activeId)}</span></div>}
@@ -165,7 +165,7 @@ function Column({ person, state, date, today, update, entries, nameOf, nudge }: 
       </header>
       <SortableContext items={entries.map((e) => e.id)} strategy={verticalListSortingStrategy}>
         <ul>
-          {entries.map((e) => <Card key={e.id} entry={e} name={nameOf(e.choreId)} date={date} update={update} nudge={nudge} />)}
+          {entries.map((e) => <Card key={e.id} entry={e} name={nameOf(e.choreId)} saved={!!state.chores[e.choreId]?.saved} date={date} update={update} nudge={nudge} />)}
         </ul>
       </SortableContext>
       {!person.deleted && (
@@ -175,8 +175,8 @@ function Column({ person, state, date, today, update, entries, nameOf, nudge }: 
   )
 }
 
-function Card({ entry, name, date, update, nudge }: {
-  entry: m.Entry; name: string; date: string; update: Update; nudge: (e: m.Entry, key: string) => void
+function Card({ entry, name, saved, date, update, nudge }: {
+  entry: m.Entry; name: string; saved: boolean; date: string; update: Update; nudge: (e: m.Entry, key: string) => void
 }) {
   const { setNodeRef, listeners, transform, transition, isDragging } =
     useSortable({ id: entry.id })
@@ -195,6 +195,12 @@ function Card({ entry, name, date, update, nudge }: {
         <span className="box"><Icon name="check" /></span>
         <span className="chore-name">{name}</span>
       </label>
+      {!saved && (
+        <button
+          className="quiet save" title="Save for reuse" aria-label={`Save ${name} for reuse`}
+          onClick={() => update((s) => m.setSaved(s, entry.choreId, true))}
+        ><Icon name="bookmark" /></button>
+      )}
       <button className="quiet" onClick={() => update((s) => m.removeEntry(s, date, entry.id), `Removed ${name}`)} aria-label={`Remove ${name}`}>
         <Icon name="x" />
       </button>
@@ -207,7 +213,7 @@ function AddChore({ state, person, onAdd }: { state: m.State; person: m.Person; 
   const [open, setOpen] = useState(false)
   const [pick, setPick] = useState(-1)
   const q = text.trim().toLocaleLowerCase()
-  const matches = m.liveChores(state).filter((c) => c.name.toLocaleLowerCase().includes(q)).slice(0, 6)
+  const matches = m.savedChores(state).filter((c) => c.name.toLocaleLowerCase().includes(q)).slice(0, 6)
   const listId = `saved-for-${person.id}`
   const add = (name: string) => { onAdd(name); setText(''); setPick(-1) }
   return (
@@ -282,32 +288,48 @@ function NameField({ value, label, onSave, disabled }: {
   )
 }
 
-function SavedChores({ state, update }: { state: m.State; update: Update }) {
+function SavedChores({ state, today, update }: { state: m.State; today: string; update: Update }) {
   const [name, setName] = useState('')
-  const chores = m.liveChores(state)
+  const chores = m.savedChores(state)
+  const candidates = m.saveCandidates(state, today)
   return (
     <aside className="saved" aria-label="Saved chores">
       <h2>Saved chores</h2>
-      <p>{chores.length ? 'Drag one onto a person, or click a name to rename it.' : 'Every chore you add is saved here for next time.'}</p>
+      <p>{chores.length
+        ? 'Suggested when adding chores. Drag one onto a person, or click a name to rename it.'
+        : 'Save chores you’ll reuse, and they’ll be suggested whenever you add one.'}</p>
       <ul>{chores.map((c) => <SavedRow key={c.id} chore={c} update={update} />)}</ul>
-      <form className="add" onSubmit={(e) => { e.preventDefault(); update((s) => m.ensureChore(s, name)[0]); setName('') }}>
+      <form className="add" onSubmit={(e) => { e.preventDefault(); update((s) => m.ensureChore(s, name, true)[0]); setName('') }}>
         <input value={name} maxLength={80} placeholder="Save a new chore" aria-label="Save a new chore" onChange={(e) => setName(e.target.value)} />
         <button className="quiet strong" disabled={!name.trim()} aria-label="Save chore"><Icon name="plus" /></button>
       </form>
+      {candidates.length > 0 && (
+        <section className="candidates" aria-label="Not saved yet">
+          <h3>Not saved yet</h3>
+          <p>One-off chores from the last 30 days.</p>
+          <ul>
+            {candidates.map(({ chore, days }) => (
+              <li key={chore.id}>
+                <span className="chore-name">{chore.name}</span>
+                <span className="uses">{days === 1 ? '1 day' : `${days} days`}</span>
+                <button className="small" onClick={() => update((s) => m.setSaved(s, chore.id, true))} aria-label={`Save ${chore.name}`}>Save</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </aside>
   )
 }
 
 function SavedRow({ chore, update }: { chore: m.Chore; update: Update }) {
   const { setNodeRef, listeners, isDragging } = useDraggable({ id: `saved:${chore.id}` })
-  const remove = () => {
-    update((s) => m.removeChore(s, chore.id), `Deleted ${chore.name} from saved chores`)
-  }
+  const remove = () => update((s) => m.setSaved(s, chore.id, false), `Removed ${chore.name} from saved chores`)
   return (
     <li ref={setNodeRef} {...listeners} className={isDragging ? 'card ghost' : 'card'}>
       <span className="grip"><Icon name="grip" /></span>
       <NameField value={chore.name} label={`Rename ${chore.name}`} onSave={(n) => update((s) => m.renameChore(s, chore.id, n))} />
-      <button className="quiet" onClick={remove} aria-label={`Delete ${chore.name}`}><Icon name="x" /></button>
+      <button className="quiet" onClick={remove} aria-label={`Remove ${chore.name} from saved chores`}><Icon name="x" /></button>
     </li>
   )
 }
