@@ -85,6 +85,16 @@ input:focus-visible + .box { outline: 2px solid var(--accent); outline-offset: 2
 .add-person p, .saved p { color: var(--muted); }
 .saved h2 { font-size: 18px; }
 .saved p { font-size: 14px; margin-bottom: 12px; }
+.card .save { width: 34px; }
+.card .save .icon { width: 17px; height: 17px; }
+.card .save:hover { color: var(--accent); }
+.candidates { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); }
+.candidates h3 { font-size: 15px; margin: 0; }
+.candidates p { margin-bottom: 8px; }
+.candidates li { display: flex; align-items: center; gap: 8px; padding: 4px 0 4px 4px; }
+.candidates .chore-name { flex: 1; }
+.uses { color: var(--muted); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+button.small { min-height: 32px; padding: 4px 12px; font-size: 14px; }
 .saved > ul { max-height: 60vh; overflow-y: auto; }
 .workspace.with-saved .saved { position: sticky; top: 16px; }
 

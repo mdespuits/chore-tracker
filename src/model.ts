@@ -15,6 +15,8 @@ export interface Person extends Rec {
 }
 export interface Chore extends Rec {
   name: string
+  /** Saved chores are offered for reuse; the rest are one-offs. */
+  saved: boolean
   mergedInto?: string
 }
 /** One chore assigned to one person on one day. */
@@ -70,6 +72,20 @@ export const livePeople = (s: State) =>
   Object.values(s.people).filter((p) => !p.deleted).sort(byOrder)
 export const liveChores = (s: State) =>
   Object.values(s.chores).filter((c) => !c.deleted).sort((a, b) => a.name.localeCompare(b.name))
+export const savedChores = (s: State) => liveChores(s).filter((c) => c.saved)
+/** One-off chores used recently, most-repeated first: the ones worth saving. */
+export function saveCandidates(s: State, today: string, days = 30): { chore: Chore; days: number }[] {
+  const since = addDays(today, -days)
+  const used = new Map<string, number>()
+  for (const d of Object.keys(s.days)) {
+    if (d < since || d > today) continue
+    for (const id of new Set(dayEntries(s, d).map((e) => e.choreId))) used.set(id, (used.get(id) ?? 0) + 1)
+  }
+  return liveChores(s)
+    .filter((c) => !c.saved && used.has(c.id))
+    .map((chore) => ({ chore, days: used.get(chore.id)! }))
+    .sort((a, b) => b.days - a.days || a.chore.name.localeCompare(b.chore.name))
+}
 export const dayEntries = (s: State, date: string) =>
   Object.values(s.days[date] ?? {}).filter((e) => !e.deleted).sort(byOrder)
 /** Current family, plus removed people who still have chores on this date. */
@@ -120,24 +136,25 @@ export function removePerson(s: State, id: string, today: string): State {
   return next
 }
 
-// ---------- saved chores ----------
-export function ensureChore(s: State, rawName: string): [State, string | null] {
+// ---------- chores ----------
+/** Finds or creates the chore with this name. `save` also marks it saved. */
+export function ensureChore(s: State, rawName: string, save = false): [State, string | null] {
   const name = clean(rawName)
   if (!name) return [s, null]
   const same = Object.values(s.chores).filter((c) => norm(c.name) === norm(name) && !c.mergedInto)
   const live = same.find((c) => !c.deleted)
-  if (live) return [s, live.id]
+  if (live) return [save && !live.saved ? setSaved(s, live.id, true) : s, live.id]
   const c: Chore = same[0]
-    ? { ...same[0], name, deleted: false, updatedAt: stamp(same[0]) }
-    : { id: newId(), name, updatedAt: stamp() }
+    ? { ...same[0], name, saved: save, deleted: false, updatedAt: stamp(same[0]) }
+    : { id: newId(), name, saved: save, updatedAt: stamp() }
   return [{ ...s, chores: { ...s.chores, [c.id]: c } }, c.id]
 }
 export const renameChore = (s: State, id: string, name: string): State =>
   ({ ...s, chores: renameIn(s.chores, id, name) })
-/** Only drops it from the saved list; days that already use it keep it. */
-export function removeChore(s: State, id: string): State {
+/** Saving only changes whether it's offered for reuse; days that use it are untouched. */
+export function setSaved(s: State, id: string, saved: boolean): State {
   const c = s.chores[id]
-  return c ? { ...s, chores: { ...s.chores, [id]: { ...c, deleted: true, updatedAt: stamp(c) } } } : s
+  return c && c.saved !== saved ? { ...s, chores: { ...s.chores, [id]: { ...c, saved, updatedAt: stamp(c) } } } : s
 }
 
 // ---------- a day's chores ----------
@@ -225,8 +242,11 @@ function unify<T extends Person | Chore>(table: Table<T>): Table<T> {
     const r = out[id]
     if (r.deleted) continue
     const keep = first.get(norm(r.name))
-    if (keep) out[id] = { ...r, deleted: true, mergedInto: keep, updatedAt: r.updatedAt + 1 }
-    else first.set(norm(r.name), id)
+    if (!keep) { first.set(norm(r.name), id); continue }
+    out[id] = { ...r, deleted: true, mergedInto: keep, updatedAt: r.updatedAt + 1 }
+    // If either copy was saved, the folded chore stays saved.
+    const k = out[keep]
+    if ('saved' in r && r.saved && !(k as Chore).saved) out[keep] = { ...k, saved: true, updatedAt: k.updatedAt + 1 }
   }
   return out
 }
@@ -308,7 +328,8 @@ export function parseState(text: string): State {
     const color = Number.isInteger(r.color) && r.color >= 0 ? r.color % PALETTE_SIZE : 0
     return { name: name(r), color, order: r.order, ...alias(r) }
   })
-  const chores = table<Chore>(raw.chores, (r) => ({ name: name(r), ...alias(r) }))
+  // Exports from before one-off chores existed have no `saved`: all of those were saved.
+  const chores = table<Chore>(raw.chores, (r) => ({ name: name(r), saved: r.saved !== false, ...alias(r) }))
   if (!obj(raw.days)) throw bad()
   const days: State['days'] = {}
   for (const [d, t] of Object.entries(raw.days)) {
